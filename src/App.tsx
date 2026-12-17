@@ -18,6 +18,7 @@ import {
   type OrganizadorParticipacaoConfig,
 } from "./components/ConfigurarBolaoModal";
 import { PlanejadorModal } from "./components/PlanejadorModal";
+import { AiStrategyModal } from "./components/AiStrategyModal";
 import { LegalFaqModal } from "./components/LegalFaqModal";
 import { AvisosN8nModal } from "./components/AvisosN8nModal";
 import { getModalidadeInfo, LOTTERY_SOURCES } from "./constants/lotteryCatalog";
@@ -695,6 +696,10 @@ export default function App() {
             Mais ferramentas e regras
           </summary>
           <div className="flex flex-wrap gap-2 mt-4">
+            <button className="btn" onClick={() => setModal("ia")}>
+              Consultor IA & Palpites
+              {palpites.length > 0 ? ` (${palpites.length})` : ""}
+            </button>
             <button className="btn" onClick={() => setModal("planejar")}>
               Planejar orçamento
             </button>
@@ -943,6 +948,20 @@ export default function App() {
         )}
       </main>
 
+      {modal === "ia" && (
+        <AiStrategyModal
+          isOpen
+          onClose={() => setModal(null)}
+          jogos={jogos}
+          modalidade={bolao.modalidade}
+          palpites={palpites}
+          onApplyToVolante={(dezenas) => {
+            setPrefill(dezenas);
+            setVolanteTipoJogo("normal");
+            setModal("jogo");
+          }}
+        />
+      )}
       {modal === "jogo" && (
         <VolanteModal
           isOpen

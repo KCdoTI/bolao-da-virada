@@ -6,6 +6,12 @@ import {
   generateCanonicalManifest,
   buildWhatsAppIndividualParticipantLinkMessage,
   buildWhatsAppProofSubmissionUrl,
+  buildWhatsAppShareMessage,
+  buildWhatsAppReminderGroupMessage,
+  buildWhatsAppIndividualReminderMessage,
+  buildWhatsAppAdminBackupMessage,
+  buildRegrasSugeridasBolao,
+  type TomMensagem,
 } from './transparency';
 import { mockBolao, mockParticipantes, mockJogos } from '../mocks/initialData';
 
@@ -49,4 +55,51 @@ test('buildWhatsAppIndividualParticipantLinkMessage formats participant invite m
   assert.ok(msg.includes('Mariana Rios'));
   assert.ok(msg.includes('https://bolao.app/#cota-cot_mariana'));
   assert.ok(!msg.includes('kelvin.organizador@pix.com.br'));
+});
+
+test('todos os tons de mensagem preservam link exclusivo e não vazam chave PIX antes do aceite', () => {
+  const tons: TomMensagem[] = ['equilibrado', 'descontraido', 'direto', 'urgente'];
+  const publicUrl = 'https://bolao.app/#b-bolao-mega-2026';
+  const personalUrl = 'https://bolao.app/#cota-bolao-mega-2026.tok_mariana';
+  const pendentes = mockParticipantes.filter((p) => p.status_pagamento !== 'Pago');
+
+  for (const tom of tons) {
+    const share = buildWhatsAppShareMessage(mockBolao, mockParticipantes, mockJogos, publicUrl, tom);
+    assert.ok(share.includes(publicUrl), `share (${tom}) deve incluir link público`);
+    assert.ok(!share.includes(mockBolao.chave_pix_organizador), `share (${tom}) não pode vazar PIX`);
+
+    const group = buildWhatsAppReminderGroupMessage(mockBolao, pendentes, publicUrl, tom);
+    assert.ok(group.includes(publicUrl), `group (${tom}) deve incluir link público`);
+    assert.ok(!group.includes(mockBolao.chave_pix_organizador), `group (${tom}) não pode vazar PIX`);
+
+    const indiv = buildWhatsAppIndividualReminderMessage(mockParticipantes[1], mockBolao, personalUrl, tom);
+    assert.ok(indiv.includes(personalUrl), `individual (${tom}) deve incluir link exclusivo`);
+    assert.ok(!indiv.includes(mockBolao.chave_pix_organizador), `individual (${tom}) não pode vazar PIX`);
+  }
+});
+
+test('buildWhatsAppAdminBackupMessage inclui link admin e alerta de confidencialidade', () => {
+  const adminUrl = 'https://bolao.app/#admin-segredo123';
+  const msg = buildWhatsAppAdminBackupMessage(mockBolao, adminUrl);
+  assert.ok(msg.includes(adminUrl));
+  assert.ok(msg.includes('NÃO COMPARTILHE'));
+  assert.ok(msg.includes(mockBolao.nome));
+});
+
+test('buildRegrasSugeridasBolao gera regras completas e específicas para Mega da Virada', () => {
+  const regras = buildRegrasSugeridasBolao({
+    nome: 'Bolão mega da virada',
+    modalidade: 'Mega da Virada',
+    concurso_numero: 3100,
+    valor_cota: 25,
+    data_limite: '2026-12-28T23:59:00.000Z',
+    nome_organizador: 'Kelvin Castro',
+  });
+  assert.ok(regras.length >= 6);
+  const texto = regras.join('\n');
+  assert.ok(texto.includes('Concurso #3100'));
+  assert.ok(texto.includes('R$ 25.00'));
+  assert.ok(texto.includes('Kelvin Castro'));
+  assert.ok(texto.includes('não acumula'));
+  assert.ok(texto.includes('troco'));
 });
