@@ -153,7 +153,7 @@ export function ConfigurarBolaoModal({
       if (draw && Date.parse(deadline) >= Date.parse(draw)) {
         throw new Error("O prazo de pagamento do grupo deve anteceder o horário do sorteio.");
       }
-      await onSalvarBolao(
+      const saved = await onSalvarBolao(
         {
           ...draft,
           nome: draft.nome.trim(),
@@ -167,6 +167,11 @@ export function ConfigurarBolaoModal({
           pago: orgPago,
         },
       );
+      if (saved === false) {
+        setError(
+          "Não foi possível salvar as configurações. Confira o aviso no painel e tente novamente.",
+        );
+      }
     } catch (e) {
       setError((e as Error).message);
     }

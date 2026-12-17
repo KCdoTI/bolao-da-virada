@@ -227,6 +227,22 @@ test("prazo passado impede mudar pagamentos mesmo sem fechamento explícito", as
       ),
       /congelados/,
     );
+
+    // Mas o organizador consegue prorrogar o prazo de pagamento (data_limite) para uma data futura antes da apuração
+    const futureDeadline = new Date(Date.now() + 86400000 * 5).toISOString();
+    const extended = await updatePool(
+      db,
+      created.adminToken,
+      {
+        ...created,
+        bolao: { ...created.bolao, data_limite: futureDeadline },
+      },
+      1,
+      "adiar_concurso",
+    );
+    assert.equal(extended.bolao.data_limite, futureDeadline);
+    assert.equal(extended.bolao.status, "aberto");
+    assert.equal(extended.bolao.fechado_em, undefined);
   } finally {
     db.close?.();
   }

@@ -986,11 +986,24 @@ export default function App() {
               participantes,
               orgConfig,
             );
-            const ok = await save({
-              ...state,
-              bolao: b,
-              participantes: nextParticipants,
-            });
+            const changedSchedule =
+              b.data_limite !== bolao.data_limite ||
+              b.concurso_numero !== bolao.concurso_numero ||
+              b.modalidade !== bolao.modalidade;
+            const configAction =
+              deadlinePassed && !bolao.fechado_em && !bolao.resultado
+                ? changedSchedule
+                  ? "adiar_concurso"
+                  : "confirmacao_pos_prazo"
+                : "atualizado";
+            const ok = await save(
+              {
+                ...state,
+                bolao: b,
+                participantes: nextParticipants,
+              },
+              configAction,
+            );
             if (ok) setModal(null);
             return ok;
           }}
