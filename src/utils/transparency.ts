@@ -394,6 +394,61 @@ export function buildWhatsAppDirectUrl(phone: string, text: string): string {
 }
 
 /**
+ * Monta mensagem individual (PV) avisando o cotista pago que os jogos e comprovantes já estão disponíveis
+ */
+export function buildWhatsAppGamesReadyIndividualMessage(
+  participante: Participante,
+  bolao: Bolao,
+  jogos: Jogo[],
+  participantPersonalUrl: string,
+  tom: TomMensagem = 'equilibrado'
+): string {
+  const cotasPagas = obterCotasPagas(participante);
+  const jogosPrincipais = jogos.filter((j) => j.tipo_jogo !== 'troco').length;
+  const jogosTroco = jogos.filter((j) => j.tipo_jogo === 'troco').length;
+  const qtdComprovantes =
+    (bolao.comprovantes_gerais?.length || 0) +
+    jogos.filter((j) => Boolean(j.foto_url || j.foto_sha256)).length;
+
+  const sorteioFmt = bolao.data_sorteio
+    ? new Date(bolao.data_sorteio).toLocaleString('pt-BR', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : '';
+
+  const abertura =
+    tom === 'descontraido'
+      ? `Fala ${participante.nome}! 🍀 Tudo certo? Passando pra avisar que os jogos do *${bolao.nome}* já estão feitos e registrados!`
+      : tom === 'direto'
+        ? `Olá ${participante.nome}. Os jogos e comprovantes do *${bolao.nome}* (${bolao.modalidade} · Concurso #${bolao.concurso_numero}) já estão disponíveis no seu link.`
+        : `Olá ${participante.nome}! Tudo bem? Passando para avisar que os jogos do *${bolao.nome}* (${bolao.modalidade} · Concurso #${bolao.concurso_numero}) já foram registrados e liberados para conferência!`;
+
+  const linhasResumo = [
+    `• Suas cotas confirmadas: ${cotasPagas} ${cotasPagas === 1 ? 'cota' : 'cotas'} ✅`,
+    `• Jogos registrados: ${jogosPrincipais} volante(s) oficial(is)${jogosTroco > 0 ? ` + ${jogosTroco} jogo(s) de troco` : ''}`,
+    qtdComprovantes > 0
+      ? `• Comprovantes disponíveis: ${qtdComprovantes} foto(s) para conferência`
+      : `• Comprovantes e auditoria disponíveis no portal`,
+  ];
+  if (sorteioFmt) {
+    linhasResumo.push(`• Data prevista do sorteio: ${sorteioFmt}`);
+  }
+
+  return `${abertura}
+
+${linhasResumo.join('\n')}
+
+🔗 *Acesse seu link exclusivo para ver os números e comprovantes (não compartilhe):*
+${participantPersonalUrl}
+
+Boa sorte para nós! 🍀`;
+}
+
+/**
  * Monta mensagem de backup pessoal para o organizador guardar o link Admin no próprio WhatsApp
  */
 export function buildWhatsAppAdminBackupMessage(

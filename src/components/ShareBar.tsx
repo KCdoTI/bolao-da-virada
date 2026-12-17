@@ -9,6 +9,7 @@ import {
   QrCode,
   BookmarkCheck,
   X,
+  Send,
 } from 'lucide-react';
 import QRCode from 'qrcode';
 import { Bolao, Participante, Jogo } from '../types';
@@ -23,6 +24,7 @@ interface ShareBarProps {
   participantes: Participante[];
   jogos: Jogo[];
   onOpenPublicView: () => void;
+  onOpenAvisarJogosProntos?: () => void;
 }
 
 const TONS_COMPARTILHAMENTO: { id: TomMensagem; label: string }[] = [
@@ -37,6 +39,7 @@ export const ShareBar: React.FC<ShareBarProps> = ({
   participantes,
   jogos,
   onOpenPublicView,
+  onOpenAvisarJogosProntos,
 }) => {
   const [copiedPublic, setCopiedPublic] = useState(false);
   const [copiedAdmin, setCopiedAdmin] = useState(false);
@@ -197,6 +200,19 @@ export const ShareBar: React.FC<ShareBarProps> = ({
               {copiedPublic ? <Check size={15} className="text-emerald-400" /> : <Copy size={15} />}
               <span>{copiedPublic ? 'Link Copiado!' : 'Copiar Link Público'}</span>
             </button>
+
+            {/* Botão Avisar no PV: Jogos e Comprovantes Prontos */}
+            {onOpenAvisarJogosProntos && (
+              <button
+                type="button"
+                onClick={onOpenAvisarJogosProntos}
+                aria-label="Avisar participantes pagos no PV que jogos e comprovantes estão prontos"
+                className="flex-1 sm:flex-initial flex items-center justify-center gap-2 bg-amber-400 hover:bg-amber-300 active:scale-[0.98] text-slate-950 text-xs font-bold py-2 px-3.5 rounded-xl shadow-xs transition-all duration-150 cursor-pointer"
+              >
+                <Send size={14} />
+                <span>Avisar no PV: Jogos Prontos</span>
+              </button>
+            )}
 
             {/* Botão WhatsApp Formatado */}
             <button

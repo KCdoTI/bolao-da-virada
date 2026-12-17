@@ -10,6 +10,7 @@ import {
   buildWhatsAppReminderGroupMessage,
   buildWhatsAppIndividualReminderMessage,
   buildWhatsAppAdminBackupMessage,
+  buildWhatsAppGamesReadyIndividualMessage,
   buildRegrasSugeridasBolao,
   type TomMensagem,
 } from './transparency';
@@ -102,4 +103,30 @@ test('buildRegrasSugeridasBolao gera regras completas e específicas para Mega d
   assert.ok(texto.includes('Kelvin Castro'));
   assert.ok(texto.includes('não acumula'));
   assert.ok(texto.includes('troco'));
+});
+
+test('buildWhatsAppGamesReadyIndividualMessage inclui link exclusivo, jogos e comprovantes', () => {
+  const personalUrl = 'https://bolao.app/#cota-bolao-mega-2026.tok_pago';
+  const bolaoComComp = {
+    ...mockBolao,
+    comprovantes_gerais: [
+      {
+        id: 'c1',
+        titulo: 'Recibo lotérica',
+        foto_url: 'receipt:' + 'a'.repeat(64),
+        criado_em: '2026-12-17T18:00:00.000Z',
+      },
+    ],
+  };
+  const msg = buildWhatsAppGamesReadyIndividualMessage(
+    mockParticipantes[0],
+    bolaoComComp,
+    mockJogos,
+    personalUrl,
+    'descontraido',
+  );
+  assert.ok(msg.includes(mockParticipantes[0].nome));
+  assert.ok(msg.includes(personalUrl));
+  assert.ok(msg.includes('comprovante') || msg.includes('Comprovantes'));
+  assert.ok(!msg.includes(mockBolao.chave_pix_organizador));
 });

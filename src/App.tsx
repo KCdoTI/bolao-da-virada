@@ -20,6 +20,7 @@ import {
 import { PlanejadorModal } from "./components/PlanejadorModal";
 import { AiStrategyModal } from "./components/AiStrategyModal";
 import { ComprovantesBolaoCard } from "./components/ComprovantesBolaoCard";
+import { AvisarJogosProntosModal } from "./components/AvisarJogosProntosModal";
 import { LegalFaqModal } from "./components/LegalFaqModal";
 import { AvisosN8nModal } from "./components/AvisosN8nModal";
 import { getModalidadeInfo, LOTTERY_SOURCES } from "./constants/lotteryCatalog";
@@ -690,6 +691,7 @@ export default function App() {
           onOpenPublicView={() =>
             window.open(publicUrl, "_blank", "noopener,noreferrer")
           }
+          onOpenAvisarJogosProntos={() => setModal("avisar_jogos")}
         />
 
         <details className="card">
@@ -988,6 +990,15 @@ export default function App() {
         )}
       </main>
 
+      {modal === "avisar_jogos" && (
+        <AvisarJogosProntosModal
+          isOpen
+          onClose={() => setModal(null)}
+          bolao={bolao}
+          participantes={participantes}
+          jogos={jogos}
+        />
+      )}
       {modal === "ia" && (
         <AiStrategyModal
           isOpen
