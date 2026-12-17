@@ -1255,6 +1255,51 @@ test("Aumentar cotas de participante já pago cobra somente a diferença (+1 cot
         ?.cota_entregue,
       true,
     );
+
+    // Galeria de Comprovantes do Bolão: pode ser enviada mesmo após fechamento/apuração
+    const receiptGeralId = "b".repeat(64);
+    await db.putReceipt(
+      receiptGeralId,
+      created.bolao.id,
+      "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ==",
+    );
+    const withGeneralReceipt = await updatePool(
+      db,
+      created.adminToken,
+      {
+        ...afterClickDelivered,
+        bolao: {
+          ...afterClickDelivered.bolao,
+          comprovantes_gerais: [
+            {
+              id: "comp-geral-1",
+              titulo: "Recibo pagamento lotérica · 16 cotas",
+              foto_url: "receipt:" + receiptGeralId,
+              criado_em: new Date().toISOString(),
+            },
+          ],
+        },
+      },
+      afterClickDelivered.revision,
+      "comprovante_geral_atualizado",
+    );
+    assert.equal(withGeneralReceipt.bolao.comprovantes_gerais?.length, 1);
+    assert.ok(withGeneralReceipt.bolao.comprovantes_gerais?.[0].foto_sha256);
+
+    // Participante pago vê a galeria; público sem token pessoal não recebe as fotos
+    const pagoToken = withGeneralReceipt.participantes.find(
+      (p) => p.id === evInicial.id,
+    )?.token_acesso;
+    const paidView = await readPool(
+      db,
+      withGeneralReceipt.bolao.hash_slug,
+      undefined,
+      pagoToken,
+    );
+    assert.equal(paidView.bolao.comprovantes_gerais?.length, 1);
+
+    const anonView = await readPool(db, withGeneralReceipt.bolao.hash_slug);
+    assert.equal(anonView.bolao.comprovantes_gerais?.length, 0);
   } finally {
     db.close?.();
   }

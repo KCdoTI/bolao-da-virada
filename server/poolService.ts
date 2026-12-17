@@ -64,6 +64,14 @@ const resultadoConcursoSchema = z.object({
     .max(2),
 });
 
+const comprovanteGeralSchema = z.object({
+  id: text,
+  titulo: z.string().trim().min(1).max(160),
+  foto_url: z.string().regex(/^receipt:[a-f0-9]{64}$/),
+  foto_sha256: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+  criado_em: date,
+});
+
 const schema = z.object({
   bolao: z.object({
     id: text,
@@ -92,6 +100,7 @@ const schema = z.object({
     permitir_inscricao_publica: z.boolean().optional(),
     resultado: resultadoConcursoSchema.optional(),
     resultados_extras: z.array(resultadoConcursoSchema).max(20).optional(),
+    comprovantes_gerais: z.array(comprovanteGeralSchema).max(30).optional(),
   }),
   participantes: z
     .array(
@@ -355,8 +364,13 @@ export function publicProjection(s: PoolState, personalToken?: string) {
   const transparenciaLiberada = isPaid;
   const pixLiberado = Boolean(own && (hasAccepted || isPaid));
 
-  const { chave_pix_organizador, resultado, resultados_extras, ...bolaoPublico } =
-    s.bolao;
+  const {
+    chave_pix_organizador,
+    resultado,
+    resultados_extras,
+    comprovantes_gerais,
+    ...bolaoPublico
+  } = s.bolao;
   const { premioNormais, premioTroco, totalPremio } = calculatePoolPrizes(s);
 
   const meuRateio =
@@ -384,6 +398,7 @@ export function publicProjection(s: PoolState, personalToken?: string) {
       ...bolaoPublico,
       resultado: transparenciaLiberada ? resultado : undefined,
       resultados_extras: transparenciaLiberada ? resultados_extras : undefined,
+      comprovantes_gerais: transparenciaLiberada ? comprovantes_gerais || [] : [],
       chave_pix_organizador: pixLiberado ? chave_pix_organizador : "",
     },
     jogos: transparenciaLiberada
@@ -430,6 +445,7 @@ export function publicProjection(s: PoolState, personalToken?: string) {
       jogos_normais: jogosNormaisCount,
       jogos_troco: jogosTrocoCount,
       palpites: (s.palpites || []).length,
+      comprovantes_gerais: (comprovantes_gerais || []).length,
     },
   };
 }
@@ -633,6 +649,14 @@ export async function updatePool(
       game.foto_sha256 = hashToken(receipt);
     } else game.foto_sha256 = undefined;
   }
+  if (next.bolao.comprovantes_gerais?.length) {
+    for (const comp of next.bolao.comprovantes_gerais) {
+      const receipt = await store.getReceipt(comp.foto_url.slice(8), row.id);
+      if (!receipt)
+        throw new HttpError(400, "Comprovante do bolão não encontrado.");
+      comp.foto_sha256 = hashToken(receipt);
+    }
+  }
 
   const now = new Date().toISOString();
   next.participantes = next.participantes.map((p) => {
@@ -717,7 +741,9 @@ export async function updatePool(
     next.bolao.resultado || (next.bolao.resultados_extras?.length || 0) > 0,
   );
   const keepOpenPostDeadline =
-    (isPostDeadlineOrganizerLaunch || action === "cota_entregue_atualizada") &&
+    (isPostDeadlineOrganizerLaunch ||
+      action === "cota_entregue_atualizada" ||
+      action === "comprovante_geral_atualizado") &&
     !hasAnySettledResult;
   next.bolao.fechado_em = isReschedule
     ? undefined

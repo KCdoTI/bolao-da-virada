@@ -1,24 +1,59 @@
 import { getStore } from "../server/store.js";
 import { hashToken, HttpError } from "../server/poolService.js";
+import { obterCotasPagas } from "../src/utils/lotteryEngine.js";
+
 export default async function handler(req: any, res: any) {
   res.setHeader("Cache-Control", "no-store");
   try {
+    const store = await getStore();
     const token = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(
       req.headers.authorization || "",
     )?.[1];
-    if (!token) throw new HttpError(401, "Acesso do organizador necessário.");
-    const store = await getStore();
-    const row = await store.get(hashToken(token), true);
-    if (!row) throw new HttpError(403, "Acesso inválido.");
+
     if (req.method === "GET") {
-      const data = await store.getReceipt(String(req.query.id || ""), row.id);
+      const receiptId = String(req.query.id || "");
+      let poolId = "";
+
+      if (token) {
+        const row = await store.get(hashToken(token), true);
+        if (!row) throw new HttpError(403, "Acesso inválido.");
+        poolId = row.id;
+      } else {
+        const slug = String(req.query.slug || "");
+        const cotaToken = String(req.query.cota || "");
+        if (!slug || !cotaToken) {
+          throw new HttpError(401, "Acesso autenticado necessário.");
+        }
+        const row = await store.get(slug, false);
+        if (!row) throw new HttpError(404, "Bolão não encontrado.");
+        const own = row.payload.participantes.find(
+          (p) => p.token_acesso === cotaToken,
+        );
+        if (!own || obterCotasPagas(own) <= 0) {
+          throw new HttpError(
+            403,
+            "Comprovantes disponíveis apenas para participantes com pagamento confirmado.",
+          );
+        }
+        poolId = row.id;
+      }
+
+      const data = await store.getReceipt(receiptId, poolId);
       if (!data) throw new HttpError(404, "Comprovante não encontrado.");
       return res.status(200).json({ data });
     }
+
+    if (!token) throw new HttpError(401, "Acesso do organizador necessário.");
+    const row = await store.get(hashToken(token), true);
+    if (!row) throw new HttpError(403, "Acesso inválido.");
+
     if (req.method !== "POST")
       throw new HttpError(405, "Método não permitido.");
-    if (row.payload.bolao.fechado_em || row.payload.bolao.resultado)
+
+    const isGeral = req.body?.tipo === "geral";
+    if (!isGeral && (row.payload.bolao.fechado_em || row.payload.bolao.resultado))
       throw new HttpError(409, "Bolão já lacrado ou apurado.");
+
     if (
       !String(req.headers["content-type"] || "").startsWith("application/json")
     )

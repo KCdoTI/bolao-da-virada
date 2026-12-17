@@ -14,6 +14,14 @@ export type ModalidadeLoteria =
   | 'Dupla Sena'
   | 'Dupla de Páscoa';
 
+export interface ComprovanteGeralBolao {
+  id: string;
+  titulo: string;
+  foto_url: string;
+  foto_sha256?: string;
+  criado_em: string;
+}
+
 export interface Bolao {
   id: string;
   nome: string;
@@ -37,6 +45,7 @@ export interface Bolao {
   resultados_extras?: ResultadoConcurso[];
   fechado_em?: string;
   permitir_inscricao_publica?: boolean;
+  comprovantes_gerais?: ComprovanteGeralBolao[];
 }
 
 export interface Participante {

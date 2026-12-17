@@ -17,6 +17,7 @@ import type { PoolResponse } from "../hooks/usePool";
 import { useLotteryInfo } from "../hooks/useLotteryInfo";
 import { ResultadoView, currency } from "./PainelConferencia";
 import { BrandLogo } from "./BrandLogo";
+import { ComprovantesBolaoCard } from "./ComprovantesBolaoCard";
 import { getModalidadeInfo, LOTTERY_SOURCES } from "../constants/lotteryCatalog";
 import { obterCotasPagas, obterCotasPendentes } from "../utils/lotteryEngine";
 import { analisarCoberturaBolao, gerarResumoNarrativoBolao } from "../utils/aiStrategyEngine";
@@ -1161,6 +1162,11 @@ export function PublicTransparencyView({
                 ))}
               </section>
             )}
+
+            {/* Galeria de Comprovantes de Pagamento do Grupo */}
+            <ComprovantesBolaoCard
+              comprovantes={bolao.comprovantes_gerais || []}
+            />
           </>
         ) : (
           <section className="card bg-slate-100 border-slate-300 flex items-start gap-3 text-sm text-slate-700">

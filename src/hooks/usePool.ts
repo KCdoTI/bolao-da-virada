@@ -19,6 +19,7 @@ export interface PoolResponse extends PoolState {
     jogos_normais?: number;
     jogos_troco?: number;
     palpites?: number;
+    comprovantes_gerais?: number;
   };
   rateioPessoal?: number;
   rateioPessoalCotas?: number;

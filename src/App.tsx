@@ -19,6 +19,7 @@ import {
 } from "./components/ConfigurarBolaoModal";
 import { PlanejadorModal } from "./components/PlanejadorModal";
 import { AiStrategyModal } from "./components/AiStrategyModal";
+import { ComprovantesBolaoCard } from "./components/ComprovantesBolaoCard";
 import { LegalFaqModal } from "./components/LegalFaqModal";
 import { AvisosN8nModal } from "./components/AvisosN8nModal";
 import { getModalidadeInfo, LOTTERY_SOURCES } from "./constants/lotteryCatalog";
@@ -927,6 +928,45 @@ export default function App() {
             }}
           />
         )}
+
+        <ComprovantesBolaoCard
+          comprovantes={bolao.comprovantes_gerais || []}
+          canManage
+          busy={pool.busy}
+          onAdd={async (comp) => {
+            const ok = await save(
+              {
+                ...state,
+                bolao: {
+                  ...bolao,
+                  comprovantes_gerais: [
+                    comp,
+                    ...(bolao.comprovantes_gerais || []),
+                  ],
+                },
+              },
+              "comprovante_geral_atualizado",
+            );
+            if (ok) setNotice("Comprovante do bolão enviado e liberado aos cotistas pagos.");
+            return ok;
+          }}
+          onRemove={async (compId) => {
+            const ok = await save(
+              {
+                ...state,
+                bolao: {
+                  ...bolao,
+                  comprovantes_gerais: (bolao.comprovantes_gerais || []).filter(
+                    (c) => c.id !== compId,
+                  ),
+                },
+              },
+              "comprovante_geral_atualizado",
+            );
+            if (ok) setNotice("Comprovante removido.");
+            return ok;
+          }}
+        />
 
         {state.history && (
           <details className="card">
