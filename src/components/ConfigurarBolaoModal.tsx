@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import type { Bolao, Participante } from "../types";
 import { CATALOGO_MODALIDADES, GRUPOS_MODALIDADES, getModalidadeInfo } from "../constants/lotteryCatalog";
+import { buildRegrasSugeridasBolao } from "../utils/transparency";
 import { useLotteryInfo } from "../hooks/useLotteryInfo";
 import { Dialog } from "./Dialog";
 import { currency } from "./PainelConferencia";
@@ -463,16 +464,30 @@ export function ConfigurarBolaoModal({
             )}
           </section>
 
-          <label>
-            Regras acordadas com o grupo (uma por linha)
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-sm font-medium text-slate-700">
+                Regras acordadas com o grupo (uma por linha)
+              </span>
+              {!frozen && (
+                <button
+                  type="button"
+                  onClick={() => change("regras", buildRegrasSugeridasBolao(draft))}
+                  className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 transition cursor-pointer"
+                >
+                  ✨ Gerar texto claro das regras
+                </button>
+              )}
+            </div>
             <textarea
-              rows={4}
+              aria-label="Regras acordadas com o grupo"
+              rows={5}
               value={draft.regras?.join("\n") || ""}
               onChange={(e) =>
                 change("regras", e.target.value.split("\n").filter(Boolean))
               }
             />
-          </label>
+          </div>
         </fieldset>
 
         {frozen && (

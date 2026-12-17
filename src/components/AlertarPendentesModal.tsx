@@ -20,6 +20,7 @@ import {
   buildWhatsAppIndividualReminderMessage,
   buildWhatsAppDirectUrl,
   maskPhone,
+  type TomMensagem,
 } from '../utils/transparency';
 import { useModalFocus } from '../hooks/useModalFocus';
 
@@ -39,6 +40,7 @@ export const AlertarPendentesModal: React.FC<AlertarPendentesModalProps> = ({
   isOrganizerView = false,
 }) => {
   const [activeTab, setActiveTab] = useState<'grupo' | 'individual' | 'automacao'>('grupo');
+  const [tom, setTom] = useState<TomMensagem>('equilibrado');
   const [copied, setCopied] = useState(false);
   const [webhookUrl, setWebhookUrl] = useState('http://192.168.1.15:5678/webhook/bolao-lembrete');
   const [webhookStatus, setWebhookStatus] = useState<'idle' | 'sending' | 'success' | 'error'>('idle');
@@ -57,7 +59,7 @@ export const AlertarPendentesModal: React.FC<AlertarPendentesModalProps> = ({
   const baseUrl = typeof window !== 'undefined' ? window.location.origin : 'https://bolao-da-virada.app';
   const publicUrl = `${baseUrl}/#b-${bolao.hash_slug}`;
 
-  const groupMessage = buildWhatsAppReminderGroupMessage(bolao, pendentes, publicUrl);
+  const groupMessage = buildWhatsAppReminderGroupMessage(bolao, pendentes, publicUrl, tom);
 
   const handleCopyGroup = () => {
     navigator.clipboard.writeText(groupMessage);
@@ -101,7 +103,7 @@ export const AlertarPendentesModal: React.FC<AlertarPendentesModalProps> = ({
             qtd_cotas: cotasFaltantes,
             valor_devido: cotasFaltantes * bolao.valor_cota,
             link_exclusivo: personalUrl,
-            mensagem: buildWhatsAppIndividualReminderMessage(p, bolao, personalUrl),
+            mensagem: buildWhatsAppIndividualReminderMessage(p, bolao, personalUrl, tom),
           };
         }),
       };
@@ -181,6 +183,32 @@ export const AlertarPendentesModal: React.FC<AlertarPendentesModalProps> = ({
               </span>
             </div>
           </div>
+        </div>
+
+        {/* Seletor de Tom da Mensagem */}
+        <div className="px-5 pt-3 flex flex-wrap items-center gap-1.5 text-[11px]">
+          <span className="font-semibold text-slate-500 mr-1">Tom da mensagem:</span>
+          {(
+            [
+              { id: 'equilibrado', label: 'Equilibrado' },
+              { id: 'descontraido', label: 'Descontraído' },
+              { id: 'direto', label: 'Direto' },
+              { id: 'urgente', label: 'Últimas horas' },
+            ] as { id: TomMensagem; label: string }[]
+          ).map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setTom(item.id)}
+              className={`px-2.5 py-1 rounded-lg font-semibold transition cursor-pointer ${
+                tom === item.id
+                  ? 'bg-emerald-600 text-white shadow-xs'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200'
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
         </div>
 
         {/* Abas */}
@@ -284,7 +312,7 @@ export const AlertarPendentesModal: React.FC<AlertarPendentesModalProps> = ({
                   const cotasFaltantes = obterCotasPendentes(p);
                   const valor = cotasFaltantes * bolao.valor_cota;
                   const personalUrl = buildParticipantPortalUrl(baseUrl, bolao, p);
-                  const individualText = buildWhatsAppIndividualReminderMessage(p, bolao, personalUrl);
+                  const individualText = buildWhatsAppIndividualReminderMessage(p, bolao, personalUrl, tom);
                   const directUrl = buildWhatsAppDirectUrl(p.telefone, individualText);
 
                   return (

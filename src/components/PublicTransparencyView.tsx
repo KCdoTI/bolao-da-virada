@@ -19,6 +19,7 @@ import { ResultadoView, currency } from "./PainelConferencia";
 import { BrandLogo } from "./BrandLogo";
 import { getModalidadeInfo, LOTTERY_SOURCES } from "../constants/lotteryCatalog";
 import { obterCotasPagas, obterCotasPendentes } from "../utils/lotteryEngine";
+import { analisarCoberturaBolao, gerarResumoNarrativoBolao } from "../utils/aiStrategyEngine";
 import { gerarPayloadPixEstatico, gerarQrCodePixSvg } from "../utils/pix";
 
 export function PublicTransparencyView({
@@ -184,6 +185,24 @@ export function PublicTransparencyView({
 
   const jogosPrincipais = jogos.filter((j) => j.tipo_jogo !== "troco");
   const jogosTroco = jogos.filter((j) => j.tipo_jogo === "troco");
+  const cotaEntregue = Boolean(own?.cota_entregue);
+  const cotasPagasResumo = resumo?.cotas_pagas || 0;
+  const cotasTotaisResumo = resumo?.cotas || 0;
+  const percCotasConfirmadas =
+    cotasTotaisResumo > 0
+      ? Math.min(100, Math.round((cotasPagasResumo / cotasTotaisResumo) * 100))
+      : 0;
+  const analiseBolao = transparenciaLiberada
+    ? analisarCoberturaBolao(jogos, bolao.modalidade)
+    : undefined;
+  const resumoNarrativo = gerarResumoNarrativoBolao({
+    bolao,
+    totalParticipantes: resumo?.participantes || 0,
+    cotasPagas: cotasPagasResumo,
+    cotasTotais: cotasTotaisResumo,
+    jogos: transparenciaLiberada ? jogos : [],
+    analise: analiseBolao,
+  });
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 pb-16">
@@ -211,38 +230,90 @@ export function PublicTransparencyView({
       </header>
 
       <main className="page py-6 space-y-5">
-        {/* Barra visual das 3 etapas */}
+        {/* Linha do tempo visual das 4 etapas */}
         <nav
           aria-label="Etapas de participação"
-          className="grid grid-cols-1 sm:grid-cols-3 gap-2"
+          className="grid grid-cols-2 lg:grid-cols-4 gap-2"
         >
           {[
-            { n: 1, label: "1. Ver e aceitar regras" },
-            { n: 2, label: "2. Pagamento PIX" },
-            { n: 3, label: "3. Jogos e transparência" },
-          ].map((step) => {
-            const done = currentStep > step.n || (step.n === 3 && isPaid);
-            const active = currentStep === step.n && !(step.n === 3 && isPaid);
-            return (
-              <div
-                key={step.n}
-                className={`p-3 rounded-xl border text-xs font-bold flex items-center gap-2 ${
-                  done
-                    ? "bg-emerald-50 border-emerald-300 text-emerald-900"
-                    : active
-                      ? "bg-slate-900 border-slate-900 text-white"
-                      : "bg-white border-slate-200 text-slate-400"
-                }`}
-              >
-                {done ? <CheckCircle2 size={16} className="text-emerald-600 shrink-0" /> : null}
-                <span>{step.label}</span>
+            {
+              n: 1,
+              label: "1. Aceitar regras",
+              sub: hasAccepted ? "Aceite registrado" : "Leia e confirme",
+              done: hasAccepted,
+              active: !hasAccepted,
+            },
+            {
+              n: 2,
+              label: "2. Pagamento PIX",
+              sub: isFullyPaid
+                ? "Quitado"
+                : cotasJaPagas > 0 && cotasRestantes > 0
+                  ? `Falta +${cotasRestantes} cota(s)`
+                  : own?.avisou_pagamento_em
+                    ? "Avisado · aguardando"
+                    : "QR Code liberado",
+              done: isFullyPaid,
+              active: hasAccepted && !isFullyPaid,
+            },
+            {
+              n: 3,
+              label: "3. Transparência",
+              sub: transparenciaLiberada ? "Jogos liberados" : "Libera após PIX",
+              done: transparenciaLiberada,
+              active: false,
+            },
+            {
+              n: 4,
+              label: "4. Cota entregue",
+              sub: cotaEntregue ? "Entregue" : "Após registro",
+              done: cotaEntregue,
+              active: isFullyPaid && !cotaEntregue,
+            },
+          ].map((step) => (
+            <div
+              key={step.n}
+              className={`p-3 rounded-xl border text-xs flex items-start gap-2 transition ${
+                step.done
+                  ? "bg-emerald-50 border-emerald-300 text-emerald-900"
+                  : step.active
+                    ? "bg-slate-900 border-slate-900 text-white shadow-xs"
+                    : "bg-white border-slate-200 text-slate-400"
+              }`}
+            >
+              {step.done ? (
+                <CheckCircle2 size={16} className="text-emerald-600 shrink-0 mt-0.5" />
+              ) : (
+                <span
+                  className={`w-4 h-4 rounded-full text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5 ${
+                    step.active
+                      ? "bg-emerald-400 text-slate-950"
+                      : "bg-slate-100 text-slate-500"
+                  }`}
+                >
+                  {step.n}
+                </span>
+              )}
+              <div className="min-w-0">
+                <span className="font-bold block leading-tight">{step.label}</span>
+                <span
+                  className={`text-[11px] block mt-0.5 truncate ${
+                    step.done
+                      ? "text-emerald-700"
+                      : step.active
+                        ? "text-slate-300"
+                        : "text-slate-400"
+                  }`}
+                >
+                  {step.sub}
+                </span>
               </div>
-            );
-          })}
+            </div>
+          ))}
         </nav>
 
-        {/* Cartão de Informações Gerais do Bolão (sempre visível) */}
-        <section className="card space-y-2.5">
+        {/* Cartão de Informações Gerais + Raio-X Narrativo */}
+        <section className="card space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="font-bold text-lg">
               {info.icone} {bolao.modalidade} · Concurso #{bolao.concurso_numero}
@@ -250,6 +321,43 @@ export function PublicTransparencyView({
             <span className="text-sm font-mono font-bold bg-emerald-100 text-emerald-900 px-3 py-1 rounded-full">
               Cota: {currency(bolao.valor_cota)}
             </span>
+          </div>
+
+          {/* Raio-X Narrativo em linguagem clara */}
+          <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2.5">
+            <p className="text-sm text-slate-700 leading-relaxed">
+              {resumoNarrativo}
+            </p>
+
+            {cotasTotaisResumo > 0 && (
+              <div className="space-y-1">
+                <div className="flex justify-between text-[11px] font-semibold text-slate-600">
+                  <span>
+                    Progresso do grupo: {cotasPagasResumo} de {cotasTotaisResumo} cota(s) confirmada(s)
+                  </span>
+                  <span className="font-mono text-emerald-700">{percCotasConfirmadas}%</span>
+                </div>
+                <div className="h-2 bg-slate-200 rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-emerald-500 rounded-full transition-all"
+                    style={{ width: `${percCotasConfirmadas}%` }}
+                  />
+                </div>
+              </div>
+            )}
+
+            {transparenciaLiberada && analiseBolao && analiseBolao.totalJogos > 0 && (
+              <div className="flex flex-wrap gap-2 pt-1 text-[11px]">
+                <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-900 font-bold">
+                  Cobertura: {analiseBolao.percentualCobertura}% ({analiseBolao.dezenasUnicasCobertas.length}/{analiseBolao.universoNumeros} dezenas)
+                </span>
+                {analiseBolao.probabilidade.multiplicadorChance > 1 && (
+                  <span className="px-2.5 py-1 rounded-full bg-slate-900 text-emerald-300 font-bold">
+                    {analiseBolao.probabilidade.multiplicadorChance.toLocaleString("pt-BR")}x mais chances que 1 jogo simples
+                  </span>
+                )}
+              </div>
+            )}
           </div>
 
           <p className="text-sm">
@@ -271,16 +379,6 @@ export function PublicTransparencyView({
               </span>
             </p>
           )}
-
-          <p className="text-sm">
-            Resumo atual: <strong>{resumo?.participantes || 0}</strong> participante(s) ·{" "}
-            <strong>{resumo?.cotas_pagas || 0}</strong> de{" "}
-            <strong>{resumo?.cotas || 0}</strong> cota(s) confirmada(s) ·{" "}
-            <strong>{resumo?.jogos ?? jogos.length}</strong> jogo(s) registrado(s)
-            {(resumo?.jogos_troco || 0) > 0 && (
-              <> (incluindo {resumo?.jogos_troco} jogo(s) de troco)</>
-            )}
-          </p>
 
           {lotteryInfo && !bolao.resultado && (
             <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 text-xs space-y-1 mt-2">

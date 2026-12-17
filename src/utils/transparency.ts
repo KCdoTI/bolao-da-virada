@@ -1,6 +1,8 @@
 import { Bolao, Participante, Jogo } from '../types/index.js';
 import { obterCotasPagas, obterCotasPendentes } from './lotteryEngine.js';
 
+export type TomMensagem = 'equilibrado' | 'descontraido' | 'direto' | 'urgente';
+
 /**
  * Ofusca os dígitos centrais do telefone para privacidade na visualização pública (LGPD)
  * Exemplo: "(11) 98765-4321" -> "(11) 9****-4321"
@@ -52,7 +54,8 @@ export function buildWhatsAppShareMessage(
   bolao: Bolao,
   participantes: Participante[],
   jogos: Jogo[],
-  publicUrl: string
+  publicUrl: string,
+  tom: TomMensagem = 'equilibrado'
 ): string {
   const cotasPagas = participantes.reduce((acc, p) => acc + obterCotasPagas(p), 0);
   const totalCotas = participantes.reduce((acc, p) => acc + p.qtd_cotas, 0);
@@ -66,6 +69,40 @@ export function buildWhatsAppShareMessage(
     hour: '2-digit',
     minute: '2-digit',
   });
+
+  if (tom === 'descontraido') {
+    return `🍀 *BORA CONCORRER JUNTOS? — ${bolao.nome.toUpperCase()}!*
+Modalidade: ${bolao.modalidade} (Concurso #${bolao.concurso_numero})
+
+• Cota: *R$ ${bolao.valor_cota.toFixed(2)}*
+• Prazo para entrar/pagar: *${dataFmt} às ${horaFmt}*
+• Já garantidos: *${cotasPagas}/${totalCotas} cotas* (${jogos.length} jogo(s) registrado(s))
+
+Bora tentar a sorte juntos! Clique abaixo para ver as regras, gerar seu QR Code PIX e acompanhar tudo com transparência (se já reservou, use o seu link individual do privado):
+${publicUrl}`;
+  }
+
+  if (tom === 'direto') {
+    return `*${bolao.nome}* · ${bolao.modalidade} #${bolao.concurso_numero}
+Cota: R$ ${bolao.valor_cota.toFixed(2)} | Prazo: ${dataFmt} às ${horaFmt}
+Confirmadas: ${cotasPagas}/${totalCotas} cotas | Jogos: ${jogos.length}
+
+Regras, inscrição e acompanhamento:
+${publicUrl}`;
+  }
+
+  if (tom === 'urgente') {
+    return `⏰ *RETA FINAL — ${bolao.nome.toUpperCase()}!*
+Modalidade: ${bolao.modalidade} (Concurso #${bolao.concurso_numero})
+
+Falta pouco para o fechamento das apostas!
+• Valor da Cota: *R$ ${bolao.valor_cota.toFixed(2)}*
+• Encerramento dos pagamentos: *${dataFmt} às ${horaFmt}*
+• Status atual: *${cotasPagas}/${totalCotas} cotas confirmadas* · ${jogos.length} jogo(s)
+
+Garanta sua participação antes do prazo no link abaixo (quem já está na lista deve usar o link individual recebido no privado):
+${publicUrl}`;
+  }
 
   return `*${bolao.nome.toUpperCase()}*
 Modalidade: ${bolao.modalidade} (Concurso #${bolao.concurso_numero})
@@ -110,7 +147,8 @@ Favor confirmar sua chave PIX com o organizador (${chavePixOrganizador}) para ef
 export function buildWhatsAppReminderGroupMessage(
   bolao: Bolao,
   participantesPendentes: Participante[],
-  publicUrl: string
+  publicUrl: string,
+  tom: TomMensagem = 'equilibrado'
 ): string {
   const cotasPendentes = participantesPendentes.reduce(
     (acc, p) => acc + obterCotasPendentes(p),
@@ -128,10 +166,19 @@ export function buildWhatsAppReminderGroupMessage(
     minute: '2-digit',
   });
 
+  const abertura =
+    tom === 'descontraido'
+      ? `Fala pessoal! 🍀 Passando só para lembrar de fechar as cotas pendentes do *${bolao.nome}* antes de ir na lotérica!`
+      : tom === 'direto'
+        ? `Lembrete objetivo: restam *${participantesPendentes.length} participante(s)* (${cotasPendentes} cota(s) · R$ ${valorTotalPendente.toFixed(2)}) para concluir o pagamento até *${dataFmt} às ${horaFmt}*.`
+        : tom === 'urgente'
+          ? `⏰ *ÚLTIMAS HORAS!* Precisamos fechar o caixa do *${bolao.nome}* até *${dataFmt} às ${horaFmt}* para registrar todos os bilhetes na lotérica sem correria.`
+          : `Atenção participantes! Ainda temos cotas pendentes para fechar o caixa antes do prazo limite.`;
+
   return `*LEMBRETE DO BOLÃO — ${bolao.nome.toUpperCase()}*
 Modalidade: ${bolao.modalidade} (Concurso #${bolao.concurso_numero})
 
-Atenção participantes! Ainda temos cotas pendentes para fechar o caixa antes do prazo limite.
+${abertura}
 
 [Cotas Pendentes de Confirmação]
 • Participantes pendentes: ${participantesPendentes.length}
@@ -152,7 +199,8 @@ ${publicUrl}`;
 export function buildWhatsAppIndividualReminderMessage(
   participante: Participante,
   bolao: Bolao,
-  participantPersonalUrl: string
+  participantPersonalUrl: string,
+  tom: TomMensagem = 'equilibrado'
 ): string {
   const cotasJaPagas = obterCotasPagas(participante);
   const cotasFaltantes = obterCotasPendentes(participante);
@@ -170,8 +218,17 @@ export function buildWhatsAppIndividualReminderMessage(
     minute: '2-digit',
   });
 
+  const saudacao =
+    tom === 'descontraido'
+      ? `Oi ${participante.nome}! Tudo certo por aí? 🍀`
+      : tom === 'direto'
+        ? `Olá ${participante.nome}.`
+        : tom === 'urgente'
+          ? `Olá ${participante.nome}! ⏰ Reta final para o fechamento do bolão:`
+          : `Olá ${participante.nome}! Tudo bem?`;
+
   if (cotasJaPagas > 0 && cotasFaltantes > 0) {
-    return `Olá ${participante.nome}! Tudo bem?
+    return `${saudacao}
 
 Atualizamos sua participação no *${bolao.nome}* (${bolao.modalidade} · Concurso #${bolao.concurso_numero}):
 
@@ -190,7 +247,7 @@ ${participantPersonalUrl}`;
     ? `Seu aceite já está registrado! Acesse seu link exclusivo abaixo para copiar o *QR Code PIX* no valor exato e clicar em *"Já fiz o PIX"*.`
     : `Acesse seu *link exclusivo* abaixo para:\n1️⃣ Ver e aceitar as regras do bolão;\n2️⃣ Liberar o *QR Code PIX / Copia e Cola* já com o valor exato;\n3️⃣ Acompanhar os jogos e comprovantes após a confirmação do pagamento.`;
 
-  return `Olá ${participante.nome}! Tudo bem?
+  return `${saudacao}
 
 Passando para lembrar da sua participação no *${bolao.nome}* (${bolao.modalidade} · Concurso #${bolao.concurso_numero}):
 
@@ -334,4 +391,59 @@ export function buildWhatsAppDirectUrl(phone: string, text: string): string {
   const digits = phone.replace(/\D/g, '');
   const cleanPhone = digits.startsWith('55') ? digits : `55${digits}`;
   return `https://wa.me/${cleanPhone}?text=${encodeURIComponent(text)}`;
+}
+
+/**
+ * Monta mensagem de backup pessoal para o organizador guardar o link Admin no próprio WhatsApp
+ */
+export function buildWhatsAppAdminBackupMessage(
+  bolao: Pick<Bolao, 'nome' | 'modalidade' | 'concurso_numero'>,
+  adminUrl: string
+): string {
+  return `🔐 *BACKUP DO LINK ADMIN (NÃO COMPARTILHE)*
+Bolão: *${bolao.nome}*
+Modalidade: ${bolao.modalidade} · Concurso #${bolao.concurso_numero}
+
+Guarde esta mensagem no seu próprio chat do WhatsApp para abrir o painel de gestão no celular ou em outro computador:
+${adminUrl}`;
+}
+
+/**
+ * Gera texto claro e humano das regras acordadas com o grupo a partir dos dados do bolão
+ */
+export function buildRegrasSugeridasBolao(
+  bolao: Partial<Pick<Bolao, 'nome' | 'modalidade' | 'concurso_numero' | 'valor_cota' | 'data_limite' | 'data_sorteio' | 'nome_organizador'>>
+): string[] {
+  const modalidade = bolao.modalidade || 'Mega-Sena';
+  const concurso = bolao.concurso_numero ? `Concurso #${bolao.concurso_numero}` : 'concurso vigente';
+  const valor = Number(bolao.valor_cota) > 0
+    ? `R$ ${Number(bolao.valor_cota).toFixed(2)}`
+    : 'valor definido pelo grupo';
+  const organizador = (bolao.nome_organizador || '').trim() || 'o organizador';
+
+  const prazo = bolao.data_limite
+    ? new Date(bolao.data_limite).toLocaleString('pt-BR', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : 'o prazo combinado';
+
+  const regras = [
+    `Participação na ${modalidade} (${concurso}) com cotas individuais de ${valor}, pagas via PIX diretamente para ${organizador} até ${prazo}.`,
+    'Somente cotas com pagamento confirmado até o fechamento participam do rateio oficial de prêmios.',
+    'Os jogos oficiais registrados e as fotos dos comprovantes da Caixa ficam visíveis no portal assim que o pagamento da cota é confirmado.',
+    'Em caso de premiação nos jogos principais, o valor líquido é dividido proporcionalmente à quantidade de cotas pagas por cada participante.',
+    'Eventual saldo/troco utilizado em jogos extras (da mesma ou de outra loteria) tem prêmio dividido igualmente entre todas as cotas pagas.',
+  ];
+
+  if (modalidade === 'Mega da Virada') {
+    regras.push(
+      'Na Mega da Virada o prêmio principal não acumula: caso ninguém acerte as 6 dezenas, a faixa é redistribuída conforme o regulamento oficial da Caixa.',
+    );
+  }
+
+  return regras;
 }
